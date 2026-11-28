@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import os
 import platform
 import socket
 
@@ -8,7 +9,7 @@ import pyautogui
 import pyperclip
 from websockets.asyncio.server import ServerConnection, serve
 
-from .screen_grabber import ScreenGrabber
+from .screen_grabber import DEFAULT_FPS, DEFAULT_QUALITY, ScreenGrabber
 
 WEBSOCKET_PORT = 8765
 
@@ -24,7 +25,24 @@ logger = logging.getLogger(__name__)
 
 pyautogui.FAILSAFE = False
 
-screen_grabber = ScreenGrabber()
+
+def _env_int(name: str, default: int) -> int:
+    """读取整型环境变量，缺省或非法时回退到默认值"""
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        logger.warning("Invalid %s=%r, fallback to %d", name, raw, default)
+        return default
+
+
+# 可通过环境变量调整：GLINK_FPS（默认 20）、GLINK_JPEG_QUALITY（默认 80）
+screen_grabber = ScreenGrabber(
+    fps=_env_int("GLINK_FPS", DEFAULT_FPS),
+    quality=_env_int("GLINK_JPEG_QUALITY", DEFAULT_QUALITY),
+)
 
 
 # 执行来自客户端的控制指令

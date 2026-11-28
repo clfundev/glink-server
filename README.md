@@ -55,6 +55,24 @@ glink-server
 
 
 
+### 推流参数调整
+
+推流参数可通过环境变量调整：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `GLINK_FPS` | `20` | 目标帧率（1–60） |
+| `GLINK_JPEG_QUALITY` | `80` | JPEG 质量（1–100），越高越清晰、码流越大 |
+
+```sh
+# 示例：帧率 30、JPEG 质量 70
+set GLINK_FPS=30
+set GLINK_JPEG_QUALITY=70
+glink-server
+```
+
+
+
 ### 安全提示
 
 > [!CAUTION]

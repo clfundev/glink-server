@@ -55,6 +55,24 @@ glink-server
 
 
 
+### Streaming parameters
+
+Streaming parameters can be changed with environment variables; no code changes are needed:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `GLINK_FPS` | `20` | Target frame rate (1–60) |
+| `GLINK_JPEG_QUALITY` | `80` | JPEG quality (1–100); higher means sharper frames and more bandwidth |
+
+```sh
+# Example: 30 fps with JPEG quality 70
+set GLINK_FPS=30
+set GLINK_JPEG_QUALITY=70
+glink-server
+```
+
+
+
 ### Security Notice
 
 > [!CAUTION]

@@ -26,7 +26,6 @@ dependencies = [
     "pyautogui",
     "websockets",
     "pywin32",
-    "pillow",
     "dxcam",
 ]
 
