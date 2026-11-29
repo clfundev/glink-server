@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 import ctypes
 import logging
+import struct
 import time
 from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
@@ -23,6 +24,38 @@ _SEND_TIMEOUT = 15.0
 _GDI_LOG_INTERVAL = 5.0
 # 光标缓存条目上限，防止自定义光标句柄频繁变化时无限增长
 _MAX_CACHED_CURSORS = 32
+
+# 帧协议定义
+# 整帧 = 帧头 + JPEG, 帧头占28字节, 包含以下字段:
+# | 偏移 | 字段        | 类型 | 说明                    |
+# |------|------------|------|-------------------------|
+# | 0    | magic      | 4B   | b"GLNK"                 |
+# | 4    | version    | u8   | 协议版本                 |
+# | 5    | flags      | u8   | 保留                    |
+# | 6    | reserved   | u16  | 保留                    |
+# | 8    | seq        | u32  | 帧序号, 自增回绕         |
+# | 12   | present_us | i64  | 画面呈现时刻(epoch微秒)  |
+# | 20   | capture_us | u32  | 屏幕捕获耗时(微秒)       |
+# | 24   | encode_us  | u32  | JPEG编码耗时(微秒)       |
+_FRAME_MAGIC = b"GLNK"
+_FRAME_VERSION = 1
+_FRAME_HEADER = struct.Struct("<4sBBHIqII")
+FRAME_HEADER_SIZE = _FRAME_HEADER.size
+
+
+def _now_us() -> int:
+    """服务端墙钟时间（epoch 微秒），与帧头里的时间戳同源"""
+    return time.time_ns() // 1000
+
+
+def _qpc_seconds_to_epoch_us(qpc_seconds: float) -> int:
+    """把 DXGI 的 QPC 时间戳换算成 epoch 微秒
+
+    dxcam 返回的帧时间戳是 QPC（QueryPerformanceCounter）秒数，
+    与 time.perf_counter() 同源，因此用同一时刻的墙钟时间做一次平移即可。
+    """
+    epoch_us = _now_us() - time.perf_counter_ns() // 1000
+    return epoch_us + round(qpc_seconds * 1_000_000)
 
 
 _user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -228,6 +261,8 @@ class ScreenGrabber:
             tuple[int, int], tuple[np.ndarray, np.ndarray, int, int] | None
         ] = {}
         self._last_gdi_log_time: float = 0.0
+        # 帧序号，用于关联同一帧的耗时
+        self._seq: int = 0
 
     async def register(self, ws: ServerConnection):
         async with self._lock:
@@ -317,31 +352,65 @@ class ScreenGrabber:
             self._broadcast(data)
 
     def _capture_jpeg(self) -> bytes | None:
-        """在捕获线程中执行：取最新帧 -> 合成光标 -> JPEG 编码"""
+        """完成屏幕捕获、绘制光标、JPEG编码、构造帧头，返回帧头 + JPEG"""
+
+        # 屏幕捕获
         camera = self._cam
         if camera is None:
             return None
-        frame = camera.get_latest_frame()
+        frame, present_us = self._grab_frame(camera)
         if frame is None:
             return None
 
+        # 绘制光标 (计入屏幕捕获耗时)
         self._draw_cursor(frame)
+        capture_us = max(0, _now_us() - present_us)
 
+        # JPEG编码
+        encode_start_us = _now_us()
         ok, buffer = cv2.imencode(".jpg", frame, self._jpeg_params)
         if not ok:
             logger.warning("JPEG encoding failed")
             return None
+        encode_us = max(0, _now_us() - encode_start_us)
 
         self._log_gdi_count_periodically()
-        return buffer.tobytes()
 
-    def _broadcast(self, data: bytes):
+        # 构造帧头
+        # 0xFFFFFFFF为u32最大值(2^32-1)，seq、capture_us、encode_us都不能超过
+        self._seq = (self._seq + 1) & 0xFFFFFFFF
+        header = _FRAME_HEADER.pack(
+            _FRAME_MAGIC,
+            _FRAME_VERSION,
+            0,
+            0,
+            self._seq,
+            present_us,
+            min(capture_us, 0xFFFFFFFF),
+            min(encode_us, 0xFFFFFFFF),
+        )
+        return header + buffer.tobytes()
+
+    @staticmethod
+    def _grab_frame(camera: dxcam.DXCamera) -> tuple[np.ndarray | None, int]:
+        """返回 (最新一帧, 呈现时刻)"""
+        result = camera.get_latest_frame(with_timestamp=True)
+        if result is None:
+            return None, 0
+        frame, present_seconds = result
+        present_us = _qpc_seconds_to_epoch_us(present_seconds)
+        now_us = _now_us()
+        if present_us <= 0 or present_us > now_us:
+            present_us = now_us  # 避免dxcam返回的时间戳不合法
+        return frame, present_us
+
+    def _broadcast(self, frame: bytes):
         """把同一帧分发给所有客户端；慢客户端丢弃旧帧而不是阻塞捕获"""
         for ws in tuple(self._clients):
             task = self._send_tasks.get(ws)
             if task is not None and not task.done():
                 continue
-            self._send_tasks[ws] = asyncio.create_task(self._send_frame(ws, data))
+            self._send_tasks[ws] = asyncio.create_task(self._send_frame(ws, frame))
 
     async def _send_frame(self, ws: ServerConnection, data: bytes) -> bool:
         try:
