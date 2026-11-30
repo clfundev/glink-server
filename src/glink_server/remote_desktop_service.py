@@ -32,6 +32,7 @@ SCREEN_W, SCREEN_H = pyautogui.size()
 logger = logging.getLogger(__name__)
 
 pyautogui.FAILSAFE = False
+pyautogui.PAUSE = 0  # 禁用延迟，立即响应控制指令
 
 
 def _now_us() -> int:
