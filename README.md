@@ -10,9 +10,7 @@
 
 
 
-## 快速开始
-
-### 环境要求
+## 环境要求
 
 + Python 3.11+
 + Windows 系统
@@ -20,7 +18,7 @@
 
 
 
-### 运行步骤
+## 运行步骤
 
 ```sh
 # 1. 创建虚拟环境
@@ -47,7 +45,7 @@ glink-server
 
 
 
-### 连接手机
+## 连接手机
 
 1. 确保 Android 手机与 Windows 电脑连接同一 Wi-Fi
 2. 在手机上安装并运行 [Glink 客户端](https://gitee.com/clfundev/glink-android)
@@ -55,7 +53,15 @@ glink-server
 
 
 
-### 推流参数调整
+## 安全提示
+
+> [!CAUTION]
+>
+> 目前客户端与服务端之间是明文通信，请勿在不可信、不安全的网络下使用！！！
+
+
+
+## 推流参数调整
 
 推流参数可通过环境变量调整：
 
@@ -73,8 +79,34 @@ glink-server
 
 
 
-### 安全提示
+## 调试（VS Code）
 
-> [!CAUTION]
->
-> 目前客户端与服务端之间是明文通信，请勿在不可信、不安全的网络下使用！！！
+1. VS Code 安装 Python 扩展（已在 `.vscode\extensions.json` 列出）
+
+2. `.vscode` 目录下创建 launch.json：
+
+   ```json
+   {
+       "version": "0.2.0",
+       "configurations": [
+           {
+               "name": "glink-server",
+               "type": "debugpy",
+               "request": "launch",
+               "module": "glink_server.main",
+               "cwd": "${workspaceFolder}",
+               "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+               "console": "externalTerminal",
+               "justMyCode": false,
+               "env": {
+                   "PYTHONUNBUFFERED": "1",
+                   "PYTHONPATH": "${workspaceFolder}/src",
+                   "GLINK_FPS": "20",
+                   "GLINK_JPEG_QUALITY": "70"
+               }
+           }
+       ]
+   }
+   ```
+
+3. 按 F5 运行项目，即可调试、打断点

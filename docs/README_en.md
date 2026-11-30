@@ -10,9 +10,7 @@
 
 
 
-## Quick Start
-
-### Requirements
+## Requirements
 
 + Python 3.11+
 + Windows
@@ -20,7 +18,7 @@
 
 
 
-### Steps
+## How to Run
 
 ```sh
 # 1. Create a virtual environment
@@ -47,7 +45,7 @@ glink-server
 
 
 
-### Connect Your Phone
+## Connect Your Phone
 
 1. Make sure the Android phone and the Windows PC are connected to the same Wi-Fi.
 2. Install and run the [Glink client](https://gitee.com/clfundev/glink-android) on your phone.
@@ -55,7 +53,15 @@ glink-server
 
 
 
-### Streaming parameters
+## Security Notice
+
+> [!CAUTION]
+>
+> Currently, communication between the client and the server is unencrypted (plaintext). DO NOT use it on untrusted networks!
+
+
+
+## Streaming parameters
 
 Streaming parameters can be changed with environment variables; no code changes are needed:
 
@@ -73,8 +79,34 @@ glink-server
 
 
 
-### Security Notice
+## Debugging (VS Code)
 
-> [!CAUTION]
->
-> Currently, communication between the client and the server is unencrypted (plaintext). DO NOT use it on untrusted networks!
+1. Install the Python extension in VS Code (already listed in `.vscode\extensions.json`)
+
+2. Create launch.json in the `.vscode` directory:
+
+   ```json
+   {
+       "version": "0.2.0",
+       "configurations": [
+           {
+               "name": "glink-server",
+               "type": "debugpy",
+               "request": "launch",
+               "module": "glink_server.main",
+               "cwd": "${workspaceFolder}",
+               "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+               "console": "externalTerminal",
+               "justMyCode": false,
+               "env": {
+                   "PYTHONUNBUFFERED": "1",
+                   "PYTHONPATH": "${workspaceFolder}/src",
+                   "GLINK_FPS": "20",
+                   "GLINK_JPEG_QUALITY": "70"
+               }
+           }
+       ]
+   }
+   ```
+
+3. Press F5 to run the project, and then you can set breakpoints and debug
