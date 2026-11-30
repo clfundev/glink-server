@@ -155,7 +155,7 @@ def _get_scale_factor() -> float:
     """系统（主屏）缩放比例，例如 150% 返回 1.5"""
     try:
         return ctypes.windll.shcore.GetScaleFactorForDevice(0) / 100.0
-    except Exception:
+    except Exception:  # noqa: BLE001
         return 1.0
 
 
@@ -169,7 +169,7 @@ def _icon_bitmap_size(hbitmap) -> tuple[int, int] | None:
             int(hbitmap), ctypes.sizeof(_BITMAP), ctypes.byref(bitmap)
         ):
             return None
-    except Exception:
+    except Exception:  # noqa: BLE001
         return None
     if bitmap.bmWidth <= 0 or bitmap.bmHeight <= 0:
         return None
